@@ -1,0 +1,291 @@
+\section{数据预处理与实验设置}
+\label{sec:methods}
+\subsection{数据预处理}
+\label{subsec:fixed_length_sequence_construction}
+
+针对不同地块观测序列长度不一致的问题，
+官方数据加载器通过随机采样将输入统一为45步。
+本实验设置另外一种输入方案，按照日历时间，将每月1日至15日、16日至月底分别划分为两个时间窗口，
+全年共形成24个窗口。在每个窗口内，按波段计算观测值的中位数，作为该窗口的观测值。两种方案分别形成$45\times10$和$24\times10$的光谱矩阵，
+用于后续随机森林与Transformer分类。
+\subsubsection{45步固定采样序列}
+
+设地块$i$具有$T_i$条按日期递增排列的观测记录，
+固定输入长度为$L=45$。
+当$T_i\geq L$时，从原始序列中无放回抽取$L$个观测索引；
+当$T_i<L$时，则进行$L$次有放回抽样，
+允许同一条观测被重复选中。
+将抽样结果按原始观测索引升序排列，
+得到
+\begin{equation}
+    \mathcal{K}_i
+    =
+    \left(k_{i,1},k_{i,2},\ldots,k_{i,L}\right),
+    \qquad
+    k_{i,1}\leq k_{i,2}\leq\cdots\leq k_{i,L}.
+    \label{eq:sampled_observation_indices}
+\end{equation}
+相应的光谱输入矩阵为
+\begin{equation}
+    \boldsymbol{X}_i^{(45)}
+    =
+    10^{-4}
+    \begin{bmatrix}
+        \boldsymbol{x}_{i,k_{i,1}}^{\mathsf T}\\
+        \boldsymbol{x}_{i,k_{i,2}}^{\mathsf T}\\
+        \vdots\\
+        \boldsymbol{x}_{i,k_{i,L}}^{\mathsf T}
+    \end{bmatrix}
+    \in\mathbb{R}^{45\times10},
+    \label{eq:official45_input}
+\end{equation}
+其中，$\boldsymbol{x}_{i,j}$为原始存储尺度下的10维光谱观测，
+$10^{-4}$为固定比例缩放因子。
+
+\subsubsection{24期半月合成序列}
+
+为使不同地块的序列位置具有一致的日历含义，
+本实验将2017年划分为24个半月窗口，
+每月分别对应1日至15日和16日至月底。
+设$d_{m,1}$和$d_{m,16}$分别表示第$m$个月的1日和16日，
+第$m$个月的上、下半月窗口分别定义为
+\begin{equation}
+    \begin{aligned}
+        I_{2m-2} &= [d_{m,1},d_{m,16}),\\
+        I_{2m-1} &= [d_{m,16},d_{m+1,1}),
+    \end{aligned}
+    \qquad m=1,\ldots,12,
+    \label{eq:half_month_intervals}
+\end{equation}
+其中，窗口编号为$0,\ldots,23$，$d_{13,1}$表示2018年1月1日。各窗口采用左闭右开区间，保证每个观测日期仅属于一个窗口。
+
+窗口合成前，首先排除日期不属于2017年的记录，
+以及包含非有限光谱值、负光谱值或10个波段全部为零的记录，将剩余有效观测的索引集合记为$\mathcal{V}_i$，
+地块$i$在窗口$b$内的有效观测索引集合为
+\begin{equation}
+    \mathcal{J}_{i,b}
+    =
+    \left\{
+        j\in\mathcal{V}_i:
+        t_{i,j}\in I_b
+    \right\}.
+    \label{eq:valid_observations_in_bin}
+\end{equation}
+对每个窗口按波段计算中位数，得到
+\begin{equation}
+    X_{i,b,k}^{(24)}
+    =
+    \begin{cases}
+        10^{-4}
+        \operatorname{median}
+        \left\{
+            x_{i,j,k}:j\in\mathcal{J}_{i,b}
+        \right\},
+        & |\mathcal{J}_{i,b}|>0,\\[4pt]
+        \operatorname{NaN},
+        & |\mathcal{J}_{i,b}|=0,
+    \end{cases}
+    \label{eq:half_month_median_composite}
+\end{equation}
+其中，$k=1,\ldots,10$，
+$\operatorname{NaN}$表示窗口缺失。
+合成后，每个地块形成一个$24\times10$的光谱数组。
+
+同时记录窗口内的有效观测数量$c_{i,b}$
+及有效性掩码$m_{i,b}$：
+\begin{equation}
+    c_{i,b}=|\mathcal{J}_{i,b}|,
+    \qquad
+    m_{i,b}=\mathbb{I}\!\left(c_{i,b}>0\right),
+    \label{eq:observation_count_and_mask}
+\end{equation}
+其中，$\mathbb{I}(\cdot)$为示性函数，
+窗口存在有效观测时$m_{i,b}=1$，否则为0。
+
+\subsection{随机森林}
+\label{subsec:random_forest_classifier}
+
+采用随机森林（Random Forest，RF）作为经典机器学习基线，
+分别基于45步采样输入和24期合成输入构建RF-45与RF-24。
+
+\subsubsection{特征构建}
+对于45步输入，将式~\eqref{eq:official45_input}
+中的光谱矩阵按观测位置依次展开，
+形成450维特征向量：
+\begin{equation}
+    \boldsymbol{z}_i^{(45)}
+    =
+    \operatorname{rvec}
+    \left(\boldsymbol{X}_i^{(45)}\right)
+    \in\mathbb{R}^{450},
+    \label{eq:rf45_feature_vector}
+\end{equation}
+其中，$\operatorname{rvec}(\cdot)$表示
+按照矩阵行顺序展开为列向量的操作。
+
+对于24期输入，分别汇总训练集中各波段在所有地块、
+所有有效窗口中的合成值，计算10个波段中位数。
+任一窗口的缺失光谱值均采用对应波段的中位数填补，
+验证集和测试集沿用训练集计算的填补值。
+填补后的光谱矩阵记为
+$\widetilde{\boldsymbol{X}}_i^{(24)}
+\in\mathbb{R}^{24\times10}$，
+展平后与24维窗口掩码、24维观测计数拼接，
+构成288维分类特征。
+
+将式~\eqref{eq:observation_count_and_mask}
+定义的窗口掩码及计数分别写为
+$\boldsymbol{m}_i=(m_{i,0},\ldots,m_{i,23})^{\mathsf T}$
+和
+$\boldsymbol{c}_i=(c_{i,0},\ldots,c_{i,23})^{\mathsf T}$，
+与展平后的光谱特征拼接，得到
+\begin{equation}
+    \boldsymbol{z}_i^{(24)}
+    =
+    \begin{bmatrix}
+        \operatorname{rvec}
+        \left(\widetilde{\boldsymbol{X}}_i^{(24)}\right)\\
+        \boldsymbol{m}_i\\
+        \boldsymbol{c}_i
+    \end{bmatrix}
+    \in\mathbb{R}^{288}.
+    \label{eq:rf24_feature_vector}
+\end{equation}
+其中，240维为光谱特征，
+24维为窗口掩码，24维为观测计数。
+\subsubsection{类别加权}
+针对九类地块数量差异较大的问题，对样本数较少的类别赋予更高的权重。
+设训练集样本总数为$N_{\mathrm{tr}}$，
+类别数为$C=9$，
+其中属于类别$c$的样本数为$n_c^{\mathrm{tr}}$，
+则该类别的权重为
+\begin{equation}
+    w_c
+    =
+    \frac{N_{\mathrm{tr}}}
+         {C\,n_c^{\mathrm{tr}}},
+    \qquad c=0,\ldots,C-1.
+    \label{eq:rf_balanced_class_weight}
+\end{equation}
+
+
+\subsection{时序Transformer}
+\label{subsec:temporal_transformer_classifier}
+采用时序Transformer作为深度学习基线，
+分别基于45步固定采样和24期半月合成构建
+Transformer-45与Transformer-24。
+模型通过自注意力机制提取多时相光谱特征之间的关联，
+并将编码后的时序特征映射为九类分类结果。
+
+\subsubsection{模型结构}
+\label{subsubsec:transformer_architecture}
+
+设输入光谱序列为
+$\boldsymbol{X}_i\in\mathbb{R}^{L\times10}$，
+其中$L$分别取45或24。
+首先通过线性映射将每个时刻的10维光谱特征
+转换为$d_{\mathrm{model}}$维隐藏表示：
+\begin{equation}
+    \boldsymbol{H}_i^{(0)}
+    =
+    \boldsymbol{X}_i\boldsymbol{W}_{e}
+    +\boldsymbol{b}_{e},
+    \label{eq:transformer_input_projection}
+\end{equation}
+其中，$\boldsymbol{W}_{e}\in
+\mathbb{R}^{10\times d_{\mathrm{model}}}$为输入映射矩阵，
+$\boldsymbol{b}_{e}$为偏置向量，
+本实验设置$d_{\mathrm{model}}=64$。
+
+在输入映射后，模型采用正弦位置编码表示序列位置信息。
+其计算形式为
+\begin{equation}
+    \begin{aligned}
+        PE(pos,2r)
+        &=
+        \sin\left(
+        \frac{pos}{10000^{2r/d_{\mathrm{model}}}}
+        \right),\\
+        PE(pos,2r+1)
+        &=
+        \cos\left(
+        \frac{pos}{10000^{2r/d_{\mathrm{model}}}}
+        \right),
+    \end{aligned}
+    \label{eq:sinusoidal_position_encoding}
+\end{equation}
+其中，$pos$表示序列位置，
+$r$表示位置编码的维度索引。
+位置编码与输入映射结果相加，得到Transformer编码器的输入：
+\begin{equation}
+    \boldsymbol{H}_i^{(0)}
+    =
+    \boldsymbol{H}_i^{(0)}+PE.
+    \label{eq:transformer_position_embedding}
+\end{equation}
+
+随后，利用Transformer Encoder提取时序特征。
+编码器由多头自注意力机制和前馈神经网络组成，
+通过残差连接与层归一化实现特征更新。
+本实验设置4个注意力头、2层Encoder，
+前馈网络维度为256，Dropout比例为0.1。
+经过编码后，将时序特征输入分类层，
+输出对应的九类预测结果。
+
+\subsubsection{输入处理}
+\label{subsubsec:transformer_input_processing}
+
+对于45步输入，模型直接接收固定长度的
+$45\times10$光谱矩阵。
+其中，位置编码表示的是采样序列中的位置顺序，
+而非实际观测日期。
+
+对于24期输入，首先利用训练集有效观测计算
+各光谱波段的均值和标准差，
+并据此对输入光谱进行标准化。
+验证集和测试集采用相同的训练集统计参数。
+标准化后的有效观测表示为
+\begin{equation}
+    Z_{i,b,k}
+    =
+    \frac{X_{i,b,k}^{(24)}-\mu_k}{\sigma_k},
+    \label{eq:transformer_standardization}
+\end{equation}
+其中，$\mu_k$和$\sigma_k$分别为第$k$个光谱波段
+在训练集有效窗口中的均值和标准差。
+对于缺失窗口，模型不将其作为有效观测参与注意力计算，将其输入置0并通过注意力掩码排除。
+
+\subsubsection{模型训练与分类}
+\label{subsubsec:transformer_training}
+
+Transformer采用AdamW优化器进行训练，
+初始学习率设置为$10^{-3}$，
+权重衰减系数设置为$10^{-4}$，
+并采用梯度裁剪控制训练过程中的梯度幅值。
+最大训练轮数设置为80，
+早停耐心值设置为10。
+模型训练过程中，根据验证集Macro-F1选择最优模型参数，
+并使用对应的模型权重完成测试集分类。
+
+针对类别不平衡问题，
+实验分别使用普通交叉熵损失与平方根逆频率加权交叉熵损失，最终采用在验证集上Macro-F1更高的损失。
+其中，类别权重仅根据训练集样本数量计算。
+对于类别$c$，其权重定义为
+\begin{equation}
+    w_c=
+    \frac{1}{\sqrt{n_c^{\mathrm{tr}}}},
+    \label{eq:sqrt_class_weight}
+\end{equation}
+其中，$n_c^{\mathrm{tr}}$为训练集中类别$c$的样本数量。
+加权交叉熵损失可表示为
+\begin{equation}
+    \mathcal{L}_{\mathrm{WCE}}
+    =
+    -\frac{1}{N}
+    \sum_{i=1}^{N}
+    w_{y_i}\log p_{i,y_i},
+    \label{eq:weighted_cross_entropy}
+\end{equation}
+其中，$N$为批次样本数，
+$p_{i,y_i}$为模型对样本$i$真实类别的预测概率。
+普通交叉熵损失则不引入类别权重。

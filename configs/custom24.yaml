@@ -1,0 +1,27 @@
+# 阶段 3：确定性 24 期半月预处理
+seed: 42
+
+data:
+  data_root: data/breizhcrops_dataset
+  year: 2017
+  level: L2A
+  regions: [frh01, frh02, frh03, frh04]
+
+split:
+  train: [frh01, frh02]
+  val: [frh03]
+  test: [frh04]
+
+cache:
+  output_dir: outputs/cache/custom24
+  bin_count: 24
+  aggregation: median
+  scale: 0.0001
+  missing_value: NaN
+  write_quality: true
+  validity_rule: "finite doa within year; all 10 bands finite, non-negative, not all zero"
+  quality_filter: "none (CLD/EDG/SAT retained as medians, not used as filters)"
+
+output:
+  root: outputs/cache/custom24
+  report: outputs/reports/stage3_preprocessing.md

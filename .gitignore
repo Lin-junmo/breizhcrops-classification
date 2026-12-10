@@ -1,0 +1,54 @@
+# Local complete data; only the small sample is tracked
+/data/*
+!/data/sample/
+!/data/sample/**
+
+# Official repository and local environments
+/BreizhCrops/
+/.venv/
+venv/
+env/
+ENV/
+
+# Generated caches, model artifacts and outputs
+/outputs/
+*.joblib
+*.pth
+*.pt
+*.ckpt
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.log
+*.csv.gz
+
+# LaTeX build output
+/paper/build/
+/paper/*.aux
+/paper/*.bcf
+/paper/*.blg
+/paper/*.fdb_latexmk
+/paper/*.fls
+/paper/*.log
+/paper/*.out
+/paper/*.run.xml
+/paper/*.synctex*
+/paper/*.toc
+/paper/*.xdv
+
+# Python/test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Keep the small real-data sample (checked in for smoke validation)
+!/data/sample/
+!/data/sample/**
+!/data/sample/**/*.h5
+!/data/sample/**/*.csv
+!/data/sample/**/*.json
+
+# Local editor settings
+.vscode/

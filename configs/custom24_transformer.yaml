@@ -1,0 +1,35 @@
+# 阶段 4：Transformer-24
+seed: 42
+
+cache:
+  dir: outputs/cache/custom24
+
+model:
+  input_dim: 10
+  num_classes: 9
+  d_model: 64
+  n_heads: 4
+  n_layers: 2
+  d_ff: 256
+  dropout: 0.1
+  max_len: 24
+  norm_first: true
+  activation: gelu
+
+training:
+  batch_size: 1024
+  epochs: 80
+  lr: 0.001
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  patience: 10
+  num_workers: 4
+  selection_metric: macro_f1
+  amp: false
+  ce_mode: plain
+
+output:
+  root: outputs/custom24/transformer
+  run_dir: outputs/custom24/transformer/ce_plain
+  smoke_dir: outputs/custom24/transformer/smoke
+  eval_dir_suffix: ""

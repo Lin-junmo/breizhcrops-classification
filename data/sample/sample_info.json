@@ -1,0 +1,39 @@
+{
+  "regions": [
+    "frh01",
+    "frh02",
+    "frh03",
+    "frh04"
+  ],
+  "per_class_per_region": 2,
+  "n_parcels": 71,
+  "classes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "region_counts": {
+    "frh01": 17,
+    "frh02": 18,
+    "frh03": 18,
+    "frh04": 18
+  },
+  "class_counts": {
+    "0": 8,
+    "1": 8,
+    "2": 8,
+    "3": 8,
+    "4": 7,
+    "5": 8,
+    "6": 8,
+    "7": 8,
+    "8": 8
+  },
+  "note": "Minimal code-validation sample only; not the experimental dataset."
+}

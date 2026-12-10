@@ -1,0 +1,12 @@
+# Project-level dependencies for the BreizhCrops RF / Transformer experiments.
+# Use a dedicated virtual environment; choose a torch wheel matching the local CUDA.
+numpy>=1.26
+pandas>=2.2
+h5py>=3.11
+scikit-learn>=1.5
+matplotlib>=3.9
+PyYAML>=6
+psutil>=5.9
+joblib>=1.4
+torch>=2.9
+pytest>=7
