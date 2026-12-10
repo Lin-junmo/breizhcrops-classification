@@ -18,7 +18,6 @@ scripts/      # 缓存、训练、评价、比较脚本
 configs/      # 四组主模型配置
 tests/        # 最小单元测试
 data/sample/  # 71 个真实地块的最小示例数据
-paper/        # LaTeX 论文源文件与图片
 ```
 
 ## 环境
